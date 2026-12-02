@@ -14,7 +14,7 @@
                submit-text="Sign in"
                has-account="false">
 
-    <auth-input asp-for="Input.Username" />
+    <auth-input asp-for="Input.UserName" />
     <auth-input asp-for="Input.Password" />
 
 </register-form>
@@ -23,6 +23,5 @@
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
     <script src="~/js/validation/nospace.js"></script>
-    <script src="~/js/validation/minimumage.js"></script>
 }
 

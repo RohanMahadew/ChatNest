@@ -1,15 +1,15 @@
 using BLL.Models.Requests;
 using BLL.Services.Interfaces;
-using ChatNest.Models.DTO;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using PL.Models.DTOs;
 
 namespace PL.Pages
 {
-    public class RegisterModel: PageModel
+    public class RegisterModel : PageModel
     {
-        private readonly IAuthenticationServiceInterface _authService;
-        public RegisterModel(IAuthenticationServiceInterface authenticationService)
+        private readonly IAuthenticationService _authService;
+        public RegisterModel(IAuthenticationService authenticationService)
         {
             _authService = authenticationService;
         }
@@ -36,7 +36,7 @@ namespace PL.Pages
 
             var request = new StoreUserRequest(
                 Input.Email,
-                Input.Username,
+                Input.UserName,
                 Input.DateOfBirth!.Value,
                 Input.Password);
 

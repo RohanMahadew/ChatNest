@@ -1,15 +1,15 @@
 using BLL.Models.Requests;
 using BLL.Services.Interfaces;
-using ChatNest.Models.DTO;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using PL.Models.DTOs;
 
 namespace PL.Pages
 {
     public class LoginModel : PageModel
     {
-        private readonly IAuthenticationServiceInterface _authService;
-        public LoginModel(IAuthenticationServiceInterface authenticationService)
+        private readonly IAuthenticationService _authService;
+        public LoginModel(IAuthenticationService authenticationService)
         {
             _authService = authenticationService;
         }
@@ -37,7 +37,7 @@ namespace PL.Pages
             try
             {
                 await _authService.LoginAsync(new AuthenticateUserRequest(
-                    Input.Username,
+                    Input.UserName,
                     Input.Password));
 
                 return LocalRedirect(
