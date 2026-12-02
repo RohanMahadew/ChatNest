@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -20,4 +20,8 @@
     <ProjectReference Include="..\DLL\BLL.csproj" />
   </ItemGroup>
 
+  <Target Name="TailwindBuild" BeforeTargets="Build">
+    <Exec Command="npm install" Condition="!Exists('node_modules')" />
+    <Exec Command="npm run css:build" />
+  </Target>
 </Project>

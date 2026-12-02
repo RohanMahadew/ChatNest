@@ -1,0 +1,31 @@
+{
+  "name": "chatnest",
+  "private": "true",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "css:watch": "npx @tailwindcss/cli -i PL/wwwroot/css/site.css -o PL/wwwroot/css/output.css --watch",
+    "css:build": "npx @tailwindcss/cli -i PL/wwwroot/css/site.css -o PL/wwwroot/css/output.css --minify",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RohanMahadew/ChatNest.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/RohanMahadew/ChatNest/issues"
+  },
+  "homepage": "https://github.com/RohanMahadew/ChatNest#readme",
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "tailwindcss": "^4.3.5"
+  }
+}
