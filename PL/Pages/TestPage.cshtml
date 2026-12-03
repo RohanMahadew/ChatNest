@@ -26,7 +26,7 @@
         @if (Model.SelectedGroup is not null)
         {
             var groupName = Model.SelectedGroup.Name ?? "Group";
-            var isPublicGroup = Model.SelectedGroup.Type == "PUBLIC";
+            var isPublicGroup = Model.SelectedGroup.Type == "Public";
             var currentUserRole = Model.SelectedGroup.Role;
             var isSuperAdmin = currentUserRole == "SuperAdmin";
             var isAdmin = currentUserRole == "Admin";

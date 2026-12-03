@@ -1,28 +1,28 @@
-using BLL.Engines.Interfaces;
-using BLL.Repositories.Interfaces;
 using BLL.Services;
 using BLL.Services.Interfaces;
 using DAL;
 using DAL.Repositories;
+using DLL.Engines.Interfaces;
+using DLL.Repositories.Interfaces;
 using Microsoft.AspNetCore.Authentication.Cookies;
-using System.Security.Claims;
 using PL.App;
-using PL.App.Migrations;
+using PL.App.Database.Migrations;
 using PL.Hubs;
+using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorPages();
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddScoped<IAuthenticationServiceInterface, AuthenticationService>();
-builder.Services.AddScoped<IChannelServiceInterface, ChannelService>();
-builder.Services.AddScoped<IMessageServiceInterface, MessageService>();
-builder.Services.AddScoped<IUserServiceInterface, UserService>();
-builder.Services.AddScoped<IChannelRepositoryInterface, ChannelRepository>();
-builder.Services.AddScoped<IMessageRepositoryInterface, MessageRepository>();
-builder.Services.AddScoped<IUserRepositoryInterface, UserRepository>();
-builder.Services.AddScoped<ISqlConnectionInterface, SqlConnectionEngine>();
+builder.Services.AddScoped<IAuthenticationService, AuthenticationService>();
+builder.Services.AddScoped<IChannelService, ChannelService>();
+builder.Services.AddScoped<IMessageService, MessageService>();
+builder.Services.AddScoped<IUserService, UserService>();
+builder.Services.AddScoped<IChannelRepository, ChannelRepository>();
+builder.Services.AddScoped<IMessageRepository, MessageRepository>();
+builder.Services.AddScoped<IUserRepository, UserRepository>();
+builder.Services.AddScoped<ISqlConnectionEngine, SqlConnectionEngine>();
 builder.Services.AddSignalR();
 builder.Services
     .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -34,8 +34,7 @@ builder.Services
     });
 builder.Services.AddAuthorization();
 
-// fix me at some point
-builder.Services.AddTransient<PL.App.Migrations.MigrationCommand>();
+builder.Services.AddTransient<MigrationCommand>();
 
 var app = builder.Build();
 
@@ -61,7 +60,7 @@ app.MapHub<ChatHub>("/chatHub").RequireAuthorization();
 
 // This can probably be improved; but running a full MVVM page is overkill for a simple search endpoint
 // Then, implementing an API layer is a bit out of the scope of this project, so this is a compromise for now
-app.MapGet("/api/users/search", async (string query, ClaimsPrincipal user, IUserServiceInterface userService) =>
+app.MapGet("/api/users/search", async (string query, ClaimsPrincipal user, IUserService userService) =>
 {
     if (!int.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
     {
@@ -72,7 +71,7 @@ app.MapGet("/api/users/search", async (string query, ClaimsPrincipal user, IUser
 })
     .RequireAuthorization();
 
-app.MapGet("/api/groups/search", async (string query, ClaimsPrincipal user, IChannelServiceInterface channelService) =>
+app.MapGet("/api/groups/search", async (string query, ClaimsPrincipal user, IChannelService channelService) =>
 {
     if (!int.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
     {

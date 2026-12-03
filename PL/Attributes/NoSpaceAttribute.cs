@@ -1,8 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
-using Microsoft.AspNetCore.Mvc.RazorPages;
 using System.ComponentModel.DataAnnotations;
 
-namespace ChatNest.Attributes
+namespace PL.Attributes
 {
     public class NoSpaceAttribute : ValidationAttribute, IClientModelValidator
     {

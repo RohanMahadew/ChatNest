@@ -1,23 +1,18 @@
-﻿using BLL.Engines.Interfaces;
+﻿using DLL.Engines.Interfaces;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 
 namespace DAL
 {
-    public class SqlConnectionEngine : ISqlConnectionInterface
+    public class SqlConnectionEngine : ISqlConnectionEngine
     {
         private readonly string _connectionString;
 
         public SqlConnectionEngine(IConfiguration configuration)
         {
             _connectionString = configuration.GetConnectionString("DefaultConnection")
-                ?? configuration.GetConnectionString("PAWS_DB_Connection")
+                ?? configuration.GetConnectionString("EXTERNAL_DB_Connection")
                 ?? throw new InvalidOperationException("No valid connection string found in configuration.");
-        }
-
-        public SqlConnection GetConnection()
-        {
-            return new SqlConnection(_connectionString);
         }
 
         public async Task<SqlConnection> GetConnectionAsync()

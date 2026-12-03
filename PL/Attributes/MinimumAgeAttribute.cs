@@ -1,7 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 using System.ComponentModel.DataAnnotations;
 
-namespace ChatNest.Attributes
+namespace PL.Attributes
 {
     public class MinimumAgeAttribute : ValidationAttribute, IClientModelValidator
     {

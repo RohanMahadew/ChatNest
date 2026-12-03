@@ -1,7 +1,7 @@
-﻿using ChatNest.Attributes;
+﻿using PL.Attributes;
 using System.ComponentModel.DataAnnotations;
 
-namespace ChatNest.Models.DTO
+namespace PL.Models.DTOs
 {
     public class RegisterInputDTO
     {
@@ -14,7 +14,7 @@ namespace ChatNest.Models.DTO
         [Required (ErrorMessage = "Username is required")]
         [NoSpace (ErrorMessage = "The username cannot contain spaces")]
         [Display(Name = "Username")]
-        public string Username { get; set; } = string.Empty;
+        public string UserName { get; set; } = string.Empty;
 
         [Required (ErrorMessage = "Date of birth is required")]
         [DataType(DataType.Date)]

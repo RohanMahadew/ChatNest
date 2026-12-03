@@ -1,92 +1,23 @@
-﻿using BLL.Engines.Interfaces;
-using BLL.Models;
-using BLL.Models.Enums;
-using BLL.Repositories.Interfaces;
+﻿using DLL.Engines.Interfaces;
+using DLL.Models;
+using DLL.Models.Enums;
+using DLL.Repositories.Interfaces;
 using Microsoft.Data.SqlClient;
 
 namespace DAL.Repositories
 {
-    public class ChannelRepository : IChannelRepositoryInterface
+    public class ChannelRepository : IChannelRepository
     {
-        private readonly ISqlConnectionInterface _SqlConnection;
+        private readonly ISqlConnectionEngine _sqlConnection;
 
-        public ChannelRepository(ISqlConnectionInterface sqlConnection)
+        public ChannelRepository(ISqlConnectionEngine sqlConnection)
         {
-            _SqlConnection = sqlConnection;
-        }
-
-        public async Task<bool> Delete(int Channelid)
-        {
-            using (var connection = await _SqlConnection.GetConnectionAsync())
-            {
-                const string query = "DELETE FROM Channels WHERE Id = @ChannelId";
-
-                using (var command = new SqlCommand(query, connection))
-                {
-                    command.Parameters.AddWithValue("@ChannelId", Channelid);
-
-                    var result = await command.ExecuteNonQueryAsync();
-                    return result > 0;
-                }
-            }
-        }
-
-        public Task<List<Channel?>> FindByCreator(int Channelid)
-        {
-            const string query = @"SELECT c.Id, c.Uuid, c.Type, c.Name, c.CreatedAt, c.UpdatedAt
-                FROM Channels c
-                WHERE EXISTS (
-                    SELECT 1 FROM ChannelUsers cu
-                    WHERE cu.ChannelId = c.Id AND cu.UserId = @UserId AND cu.ChannelRole = @ChannelRole)";
-            return FindChannels(query, Channelid, (int)ChannelRole.SuperAdmin);
-        }
-
-        public async Task<Channel?> FindById(int Channelid)
-        {
-            using (var connection = await _SqlConnection.GetConnectionAsync())
-            {
-                const string query = "SELECT Id, Uuid, Type, Name, CreatedAt, UpdatedAt FROM Channels WHERE Id = @ChannelId";
-
-                using (var command = new SqlCommand(query, connection))
-                {
-                    command.Parameters.AddWithValue("@ChannelId", Channelid);
-
-                    using (var reader = await command.ExecuteReaderAsync())
-                    {
-                        if (await reader.ReadAsync())
-                        {
-                            return MapChannelFromReader(reader);
-                        }
-                    }
-                }
-
-                return null;
-            }
-        }
-
-        public Task<List<Channel?>> FindByParticipant(int Channelid)
-        {
-            const string query = @"SELECT c.Id, c.Uuid, c.Type, c.Name, c.CreatedAt, c.UpdatedAt
-                FROM Channels c
-                WHERE EXISTS (
-                    SELECT 1 FROM ChannelUsers cu
-                    WHERE cu.ChannelId = c.Id AND cu.UserId = @UserId)";
-            return FindChannels(query, Channelid);
-        }
-
-        public Task<List<Channel?>> FindByUser(int Channelid)
-        {
-            const string query = @"SELECT c.Id, c.Uuid, c.Type, c.Name, c.CreatedAt, c.UpdatedAt
-                FROM Channels c
-                WHERE EXISTS (
-                    SELECT 1 FROM ChannelUsers cu
-                    WHERE cu.ChannelId = c.Id AND cu.UserId = @UserId)";
-            return FindChannels(query, Channelid);
+            _sqlConnection = sqlConnection;
         }
 
         public async Task<Channel?> GetOrCreateDirectChannelAsync(Channel channel, ChannelUser firstMember, ChannelUser secondMember)
         {
-            if (channel.Type != ChannelType.DIRECT
+            if (channel.Type != ChannelType.Direct
                 || firstMember.UserId == secondMember.UserId
                 || firstMember.ChannelRole != ChannelRole.DirectMessage
                 || secondMember.ChannelRole != ChannelRole.DirectMessage
@@ -95,7 +26,7 @@ namespace DAL.Repositories
                 throw new ArgumentException("A direct channel requires a UUID and two members.");
             }
 
-            using var connection = await _SqlConnection.GetConnectionAsync();
+            using var connection = await _sqlConnection.GetConnectionAsync();
             using var transaction = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
 
             try
@@ -125,7 +56,7 @@ namespace DAL.Repositories
                 using (var command = new SqlCommand(insertChannelQuery, connection, transaction))
                 {
                     command.Parameters.AddWithValue("@Uuid", channel.Uuid);
-                    command.Parameters.AddWithValue("@Type", (int)ChannelType.DIRECT);
+                    command.Parameters.AddWithValue("@Type", (int)ChannelType.Direct);
 
                     using var reader = await command.ExecuteReaderAsync();
                     createdChannel = await reader.ReadAsync() ? MapChannelFromReader(reader) : null;
@@ -176,7 +107,7 @@ namespace DAL.Repositories
 
         public async Task<Channel?> CreatePrivateGroupAsync(Channel channel, int creatorId)
         {
-            if (channel.Type != ChannelType.PRIVATE
+            if (channel.Type != ChannelType.Private
                 || creatorId <= 0
                 || string.IsNullOrWhiteSpace(channel.Uuid)
                 || string.IsNullOrWhiteSpace(channel.Name))
@@ -184,7 +115,7 @@ namespace DAL.Repositories
                 throw new ArgumentException("A private group requires a UUID, name, and creator.");
             }
 
-            using var connection = await _SqlConnection.GetConnectionAsync();
+            using var connection = await _sqlConnection.GetConnectionAsync();
             using var transaction = connection.BeginTransaction();
 
             try
@@ -197,7 +128,7 @@ namespace DAL.Repositories
                 using (var command = new SqlCommand(insertChannelQuery, connection, transaction))
                 {
                     command.Parameters.AddWithValue("@Uuid", channel.Uuid);
-                    command.Parameters.AddWithValue("@Type", (int)ChannelType.PRIVATE);
+                    command.Parameters.AddWithValue("@Type", (int)ChannelType.Private);
                     command.Parameters.AddWithValue("@Name", channel.Name);
 
                     using var reader = await command.ExecuteReaderAsync();
@@ -242,7 +173,7 @@ namespace DAL.Repositories
 
         public async Task<ChannelMembership?> FindChatChannelForUserAsync(string uuid, int userId)
         {
-            using var connection = await _SqlConnection.GetConnectionAsync();
+            using var connection = await _sqlConnection.GetConnectionAsync();
             const string query = @"SELECT c.Id, c.Uuid, c.Type, c.Name, c.CreatedAt, c.UpdatedAt, cu.ChannelRole
                 FROM dbo.Channels c
                 INNER JOIN dbo.ChannelUsers cu ON cu.ChannelId = c.Id
@@ -260,9 +191,9 @@ namespace DAL.Repositories
             using var command = new SqlCommand(query, connection);
             command.Parameters.AddWithValue("@Uuid", uuid);
             command.Parameters.AddWithValue("@UserId", userId);
-            command.Parameters.AddWithValue("@DirectType", (int)ChannelType.DIRECT);
-            command.Parameters.AddWithValue("@PrivateType", (int)ChannelType.PRIVATE);
-            command.Parameters.AddWithValue("@PublicType", (int)ChannelType.PUBLIC);
+            command.Parameters.AddWithValue("@DirectType", (int)ChannelType.Direct);
+            command.Parameters.AddWithValue("@PrivateType", (int)ChannelType.Private);
+            command.Parameters.AddWithValue("@PublicType", (int)ChannelType.Public);
             command.Parameters.AddWithValue("@DirectMessageRole", (int)ChannelRole.DirectMessage);
 
             using var reader = await command.ExecuteReaderAsync();
@@ -271,14 +202,14 @@ namespace DAL.Repositories
                 : null;
         }
 
-        public async Task<bool> InviteUserToPrivateGroupAsync(string uuid, int creatorId, int targetUserId)
+        public async Task<bool> InviteUserToPrivateGroupAsync(string uuid, int actorUserId, int targetUserId)
         {
-            if (creatorId <= 0 || targetUserId <= 0 || creatorId == targetUserId)
+            if (actorUserId <= 0 || targetUserId <= 0 || actorUserId == targetUserId)
             {
                 return false;
             }
 
-            using var connection = await _SqlConnection.GetConnectionAsync();
+            using var connection = await _sqlConnection.GetConnectionAsync();
             using var transaction = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
 
             try
@@ -286,17 +217,17 @@ namespace DAL.Repositories
                 const string findChannelQuery = @"SELECT c.Id
                     FROM dbo.Channels c WITH (UPDLOCK, HOLDLOCK)
                     INNER JOIN dbo.ChannelUsers actor ON actor.ChannelId = c.Id
-                        AND actor.UserId = @CreatorId AND actor.ChannelRole IN (@SuperAdminRole, @AdminRole)
+                        AND actor.UserId = @ActorUserId AND actor.ChannelRole IN (@SuperAdminRole, @AdminRole)
                     WHERE c.Uuid = @Uuid AND c.Type = @PrivateType";
 
                 int? channelId;
                 using (var command = new SqlCommand(findChannelQuery, connection, transaction))
                 {
                     command.Parameters.AddWithValue("@Uuid", uuid);
-                    command.Parameters.AddWithValue("@CreatorId", creatorId);
+                    command.Parameters.AddWithValue("@ActorUserId", actorUserId);
                     command.Parameters.AddWithValue("@SuperAdminRole", (int)ChannelRole.SuperAdmin);
                     command.Parameters.AddWithValue("@AdminRole", (int)ChannelRole.Admin);
-                    command.Parameters.AddWithValue("@PrivateType", (int)ChannelType.PRIVATE);
+                    command.Parameters.AddWithValue("@PrivateType", (int)ChannelType.Private);
                     var result = await command.ExecuteScalarAsync();
                     channelId = result is null || result is DBNull ? null : Convert.ToInt32(result);
                 }
@@ -346,11 +277,11 @@ namespace DAL.Repositories
 
             var query = action == GroupInvitationAction.Deny ? deleteQuery : updateQuery;
 
-            using var connection = await _SqlConnection.GetConnectionAsync();
+            using var connection = await _sqlConnection.GetConnectionAsync();
             using var command = new SqlCommand(query, connection);
             command.Parameters.AddWithValue("@Uuid", uuid);
-            command.Parameters.AddWithValue("@PrivateType", (int)ChannelType.PRIVATE);
-            command.Parameters.AddWithValue("@PublicType", (int)ChannelType.PUBLIC);
+            command.Parameters.AddWithValue("@PrivateType", (int)ChannelType.Private);
+            command.Parameters.AddWithValue("@PublicType", (int)ChannelType.Public);
             command.Parameters.AddWithValue("@UserId", userId);
             command.Parameters.AddWithValue("@InvitedRole", (int)ChannelRole.Invited);
             if (action != GroupInvitationAction.Deny)
@@ -378,13 +309,13 @@ namespace DAL.Repositories
                     AND otherMember.UserId <> @UserId
                     AND otherMember.ChannelRole = @DirectMessageRole";
 
-            using var connection = await _SqlConnection.GetConnectionAsync();
+            using var connection = await _sqlConnection.GetConnectionAsync();
             using var command = new SqlCommand(query, connection);
             command.Parameters.AddWithValue("@BlockedRole", (int)ChannelRole.Blocked);
             command.Parameters.AddWithValue("@UserId", userId);
             command.Parameters.AddWithValue("@DirectMessageRole", (int)ChannelRole.DirectMessage);
             command.Parameters.AddWithValue("@Uuid", uuid);
-            command.Parameters.AddWithValue("@DirectType", (int)ChannelType.DIRECT);
+            command.Parameters.AddWithValue("@DirectType", (int)ChannelType.Direct);
 
             return await command.ExecuteNonQueryAsync() > 0;
         }
@@ -408,7 +339,7 @@ namespace DAL.Repositories
                     END,
                     u.UserName";
 
-            using var connection = await _SqlConnection.GetConnectionAsync();
+            using var connection = await _sqlConnection.GetConnectionAsync();
             using var command = new SqlCommand(query, connection);
             command.Parameters.AddWithValue("@ChannelId", channelId);
 
@@ -430,7 +361,7 @@ namespace DAL.Repositories
                 FROM dbo.ChannelUsers
                 WHERE ChannelId = @ChannelId AND UserId = @UserId";
 
-            using var connection = await _SqlConnection.GetConnectionAsync();
+            using var connection = await _sqlConnection.GetConnectionAsync();
             using var command = new SqlCommand(query, connection);
             command.Parameters.AddWithValue("@ChannelId", channelId);
             command.Parameters.AddWithValue("@UserId", userId);
@@ -461,14 +392,14 @@ namespace DAL.Repositories
                     AND target.UserId <> @ActorUserId
                     AND target.ChannelRole = @RequiredCurrentRole";
 
-            using var connection = await _SqlConnection.GetConnectionAsync();
+            using var connection = await _sqlConnection.GetConnectionAsync();
             using var command = new SqlCommand(query, connection);
             command.Parameters.AddWithValue("@TargetRole", (int)targetRole);
             command.Parameters.AddWithValue("@ActorUserId", actorUserId);
             command.Parameters.AddWithValue("@SuperAdminRole", (int)ChannelRole.SuperAdmin);
             command.Parameters.AddWithValue("@Uuid", uuid);
-            command.Parameters.AddWithValue("@PrivateType", (int)ChannelType.PRIVATE);
-            command.Parameters.AddWithValue("@PublicType", (int)ChannelType.PUBLIC);
+            command.Parameters.AddWithValue("@PrivateType", (int)ChannelType.Private);
+            command.Parameters.AddWithValue("@PublicType", (int)ChannelType.Public);
             command.Parameters.AddWithValue("@TargetUserId", targetUserId);
             command.Parameters.AddWithValue("@RequiredCurrentRole", (int)requiredCurrentRole);
 
@@ -497,12 +428,12 @@ namespace DAL.Repositories
                         OR (actor.ChannelRole = @AdminRole AND target.ChannelRole IN (@MemberRole, @InvitedRole, @BannedRole))
                     )";
 
-            using var connection = await _SqlConnection.GetConnectionAsync();
+            using var connection = await _sqlConnection.GetConnectionAsync();
             using var command = new SqlCommand(query, connection);
             command.Parameters.AddWithValue("@ActorUserId", actorUserId);
             command.Parameters.AddWithValue("@Uuid", uuid);
-            command.Parameters.AddWithValue("@PrivateType", (int)ChannelType.PRIVATE);
-            command.Parameters.AddWithValue("@PublicType", (int)ChannelType.PUBLIC);
+            command.Parameters.AddWithValue("@PrivateType", (int)ChannelType.Private);
+            command.Parameters.AddWithValue("@PublicType", (int)ChannelType.Public);
             command.Parameters.AddWithValue("@TargetUserId", targetUserId);
             command.Parameters.AddWithValue("@SuperAdminRole", (int)ChannelRole.SuperAdmin);
             command.Parameters.AddWithValue("@AdminRole", (int)ChannelRole.Admin);
@@ -537,13 +468,13 @@ namespace DAL.Repositories
                         OR (actor.ChannelRole = @AdminRole AND target.ChannelRole IN (@MemberRole, @InvitedRole))
                     )";
 
-            using var connection = await _SqlConnection.GetConnectionAsync();
+            using var connection = await _sqlConnection.GetConnectionAsync();
             using var command = new SqlCommand(query, connection);
             command.Parameters.AddWithValue("@BannedRole", (int)ChannelRole.Banned);
             command.Parameters.AddWithValue("@ActorUserId", actorUserId);
             command.Parameters.AddWithValue("@Uuid", uuid);
-            command.Parameters.AddWithValue("@PrivateType", (int)ChannelType.PRIVATE);
-            command.Parameters.AddWithValue("@PublicType", (int)ChannelType.PUBLIC);
+            command.Parameters.AddWithValue("@PrivateType", (int)ChannelType.Private);
+            command.Parameters.AddWithValue("@PublicType", (int)ChannelType.Public);
             command.Parameters.AddWithValue("@TargetUserId", targetUserId);
             command.Parameters.AddWithValue("@SuperAdminRole", (int)ChannelRole.SuperAdmin);
             command.Parameters.AddWithValue("@AdminRole", (int)ChannelRole.Admin);
@@ -555,7 +486,7 @@ namespace DAL.Repositories
 
         public async Task<ChannelType?> SetGroupVisibilityAsync(string uuid, int actorUserId, ChannelType targetType)
         {
-            if (actorUserId <= 0 || targetType is not (ChannelType.PRIVATE or ChannelType.PUBLIC))
+            if (actorUserId <= 0 || targetType is not (ChannelType.Private or ChannelType.Public))
             {
                 return null;
             }
@@ -570,14 +501,14 @@ namespace DAL.Repositories
                 WHERE c.Uuid = @Uuid
                     AND c.Type IN (@PrivateType, @PublicType)";
 
-            using var connection = await _SqlConnection.GetConnectionAsync();
+            using var connection = await _sqlConnection.GetConnectionAsync();
             using var command = new SqlCommand(query, connection);
             command.Parameters.AddWithValue("@TargetType", (int)targetType);
             command.Parameters.AddWithValue("@ActorUserId", actorUserId);
             command.Parameters.AddWithValue("@SuperAdminRole", (int)ChannelRole.SuperAdmin);
             command.Parameters.AddWithValue("@Uuid", uuid);
-            command.Parameters.AddWithValue("@PrivateType", (int)ChannelType.PRIVATE);
-            command.Parameters.AddWithValue("@PublicType", (int)ChannelType.PUBLIC);
+            command.Parameters.AddWithValue("@PrivateType", (int)ChannelType.Private);
+            command.Parameters.AddWithValue("@PublicType", (int)ChannelType.Public);
 
             var result = await command.ExecuteScalarAsync();
             return result is null || result is DBNull ? null : (ChannelType)Convert.ToInt32(result);
@@ -594,10 +525,10 @@ namespace DAL.Repositories
                     AND (cu.ChannelRole IS NULL OR cu.ChannelRole NOT IN (@BannedRole, @BlockedRole))
                 ORDER BY c.Name";
 
-            using var connection = await _SqlConnection.GetConnectionAsync();
+            using var connection = await _sqlConnection.GetConnectionAsync();
             using var command = new SqlCommand(query, connection);
             command.Parameters.AddWithValue("@UserId", userId);
-            command.Parameters.AddWithValue("@PublicType", (int)ChannelType.PUBLIC);
+            command.Parameters.AddWithValue("@PublicType", (int)ChannelType.Public);
             command.Parameters.Add("@SearchPattern", System.Data.SqlDbType.NVarChar, 322).Value = $"%{searchQuery}%";
             command.Parameters.AddWithValue("@BannedRole", (int)ChannelRole.Banned);
             command.Parameters.AddWithValue("@BlockedRole", (int)ChannelRole.Blocked);
@@ -621,7 +552,7 @@ namespace DAL.Repositories
                 return false;
             }
 
-            using var connection = await _SqlConnection.GetConnectionAsync();
+            using var connection = await _sqlConnection.GetConnectionAsync();
             using var transaction = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
 
             try
@@ -634,7 +565,7 @@ namespace DAL.Repositories
                 using (var command = new SqlCommand(findChannelQuery, connection, transaction))
                 {
                     command.Parameters.AddWithValue("@Uuid", uuid);
-                    command.Parameters.AddWithValue("@PublicType", (int)ChannelType.PUBLIC);
+                    command.Parameters.AddWithValue("@PublicType", (int)ChannelType.Public);
                     var result = await command.ExecuteScalarAsync();
                     channelId = result is null || result is DBNull ? null : Convert.ToInt32(result);
                 }
@@ -699,64 +630,6 @@ namespace DAL.Repositories
             }
         }
 
-        public async Task<Channel?> Store(Channel channel)
-        {
-            using (var connection = await _SqlConnection.GetConnectionAsync())
-            {
-                const string query = @"INSERT INTO Channels
-                    (Uuid, Type, Name, CreatedAt, UpdatedAt)
-                    OUTPUT INSERTED.Id, INSERTED.Uuid, INSERTED.Type, INSERTED.Name, INSERTED.CreatedAt, INSERTED.UpdatedAt
-                    VALUES (@Uuid, @Type, @Name, GETDATE(), GETDATE())";
-
-                using (var command = new SqlCommand(query, connection))
-                {
-                    var uuid = string.IsNullOrWhiteSpace(channel.Uuid) ? Guid.NewGuid().ToString() : channel.Uuid;
-                    command.Parameters.AddWithValue("@Uuid", uuid);
-                    command.Parameters.AddWithValue("@Type", (int)channel.Type);
-                    command.Parameters.AddWithValue("@Name", (object?)channel.Name ?? DBNull.Value);
-
-                    using (var reader = await command.ExecuteReaderAsync())
-                    {
-                        if (await reader.ReadAsync())
-                        {
-                            return MapChannelFromReader(reader);
-                        }
-                    }
-                }
-
-                return null;
-            }
-        }
-
-        public async Task<Channel?> Update(Channel channel)
-        {
-            using (var connection = await _SqlConnection.GetConnectionAsync())
-            {
-                const string query = @"UPDATE Channels
-                    SET Uuid = @Uuid, Type = @Type, Name = @Name, UpdatedAt = GETDATE()
-                    OUTPUT INSERTED.Id, INSERTED.Uuid, INSERTED.Type, INSERTED.Name, INSERTED.CreatedAt, INSERTED.UpdatedAt
-                    WHERE Id = @ChannelId";
-
-                using (var command = new SqlCommand(query, connection))
-                {
-                    command.Parameters.AddWithValue("@ChannelId", channel.Id);
-                    command.Parameters.AddWithValue("@Uuid", channel.Uuid);
-                    command.Parameters.AddWithValue("@Type", (int)channel.Type);
-                    command.Parameters.AddWithValue("@Name", (object?)channel.Name ?? DBNull.Value);
-
-                    using (var reader = await command.ExecuteReaderAsync())
-                    {
-                        if (await reader.ReadAsync())
-                        {
-                            return MapChannelFromReader(reader);
-                        }
-                    }
-                }
-
-                return null;
-            }
-        }
-
         private async Task<List<ChannelMembership>> FindPrivateGroupMembershipsAsync(int userId, string? uuid)
         {
             var memberships = new List<ChannelMembership>();
@@ -770,12 +643,12 @@ namespace DAL.Repositories
             }
             query += " ORDER BY CASE WHEN cu.ChannelRole = @InvitedRole THEN 0 ELSE 1 END, c.Name";
 
-            using (var connection = await _SqlConnection.GetConnectionAsync())
+            using (var connection = await _sqlConnection.GetConnectionAsync())
             using (var command = new SqlCommand(query, connection))
             {
                 command.Parameters.AddWithValue("@UserId", userId);
-                command.Parameters.AddWithValue("@PrivateType", (int)ChannelType.PRIVATE);
-                command.Parameters.AddWithValue("@PublicType", (int)ChannelType.PUBLIC);
+                command.Parameters.AddWithValue("@PrivateType", (int)ChannelType.Private);
+                command.Parameters.AddWithValue("@PublicType", (int)ChannelType.Public);
                 command.Parameters.AddWithValue("@InvitedRole", (int)ChannelRole.Invited);
                 if (uuid is not null)
                 {
@@ -794,33 +667,6 @@ namespace DAL.Repositories
             return memberships;
         }
 
-        private async Task<List<Channel?>> FindChannels(string query, int userId, int? channelRole = null)
-        {
-            var channels = new List<Channel?>();
-
-            using (var connection = await _SqlConnection.GetConnectionAsync())
-            {
-                using (var command = new SqlCommand(query, connection))
-                {
-                    command.Parameters.AddWithValue("@UserId", userId);
-                    if (channelRole.HasValue)
-                    {
-                        command.Parameters.AddWithValue("@ChannelRole", channelRole.Value);
-                    }
-
-                    using (var reader = await command.ExecuteReaderAsync())
-                    {
-                        while (await reader.ReadAsync())
-                        {
-                            channels.Add(MapChannelFromReader(reader));
-                        }
-                    }
-                }
-            }
-
-            return channels;
-        }
-
         private async Task<Channel?> FindDirectChannelBetweenUsersAsync(
             SqlConnection connection,
             SqlTransaction transaction,
@@ -835,7 +681,7 @@ namespace DAL.Repositories
                     AND (SELECT COUNT(*) FROM dbo.ChannelUsers cu WHERE cu.ChannelId = c.Id) = 2";
 
             using var command = new SqlCommand(query, connection, transaction);
-            command.Parameters.AddWithValue("@DirectType", (int)ChannelType.DIRECT);
+            command.Parameters.AddWithValue("@DirectType", (int)ChannelType.Direct);
             command.Parameters.AddWithValue("@FirstUserId", firstUserId);
             command.Parameters.AddWithValue("@SecondUserId", secondUserId);
 
@@ -880,11 +726,11 @@ namespace DAL.Repositories
             }
             query += " ORDER BY otherUser.UserName";
 
-            using (var connection = await _SqlConnection.GetConnectionAsync())
+            using (var connection = await _sqlConnection.GetConnectionAsync())
             using (var command = new SqlCommand(query, connection))
             {
                 command.Parameters.AddWithValue("@UserId", userId);
-                command.Parameters.AddWithValue("@DirectType", (int)ChannelType.DIRECT);
+                command.Parameters.AddWithValue("@DirectType", (int)ChannelType.Direct);
                 command.Parameters.AddWithValue("@DirectMessageRole", (int)ChannelRole.DirectMessage);
                 if (uuid is not null)
                 {
@@ -903,7 +749,7 @@ namespace DAL.Repositories
             return channels;
         }
 
-        private Channel MapChannelFromReader(SqlDataReader reader)
+        private static Channel MapChannelFromReader(SqlDataReader reader)
         {
             var uuidValue = reader["Uuid"];
             var uuid = uuidValue is Guid guid ? guid.ToString() : (string)uuidValue;

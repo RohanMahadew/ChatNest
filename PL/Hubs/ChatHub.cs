@@ -9,30 +9,33 @@ namespace PL.Hubs
     [Authorize]
     public sealed class ChatHub : Hub
     {
-        private readonly IChannelServiceInterface _channelService;
-        private readonly IMessageServiceInterface _messageService;
+        private readonly IChannelService _channelService;
+        private readonly IMessageService _messageService;
 
         public ChatHub(
-            IChannelServiceInterface channelService,
-            IMessageServiceInterface messageService)
+            IChannelService channelService,
+            IMessageService messageService)
         {
             _channelService = channelService;
             _messageService = messageService;
         }
 
-        public async Task JoinChannel(string channelUuid)
+        [HubMethodName("JoinChannel")]
+        public async Task JoinChannelAsync(string channelUuid)
         {
             var (_, channel) = await AuthorizeChannelAsync(channelUuid);
             await Groups.AddToGroupAsync(Context.ConnectionId, channel.Uuid);
         }
 
-        public async Task<List<MessageDTO>> GetMessages(string channelUuid)
+        [HubMethodName("GetMessages")]
+        public async Task<List<MessageDTO>> GetMessagesAsync(string channelUuid)
         {
             var (userId, channel) = await AuthorizeChannelAsync(channelUuid);
             return await _messageService.GetMessagesForChannelAsync(channel.Uuid, userId);
         }
 
-        public async Task SendMessage(string channelUuid, string content)
+        [HubMethodName("SendMessage")]
+        public async Task SendMessageAsync(string channelUuid, string content)
         {
             var (userId, channel) = await AuthorizeChannelAsync(channelUuid);
 
@@ -54,7 +57,8 @@ namespace PL.Hubs
             await Clients.Group(channel.Uuid).SendAsync("ReceiveMessage", message);
         }
 
-        public async Task UpdateMessage(string channelUuid, int messageId, string content)
+        [HubMethodName("UpdateMessage")]
+        public async Task UpdateMessageAsync(string channelUuid, int messageId, string content)
         {
             var (userId, channel) = await AuthorizeChannelAsync(channelUuid);
 
@@ -76,7 +80,8 @@ namespace PL.Hubs
             await Clients.Group(channel.Uuid).SendAsync("MessageUpdated", updatedMessage);
         }
 
-        public async Task DeleteMessage(string channelUuid, int messageId)
+        [HubMethodName("DeleteMessage")]
+        public async Task DeleteMessageAsync(string channelUuid, int messageId)
         {
             var (userId, channel) = await AuthorizeChannelAsync(channelUuid);
 

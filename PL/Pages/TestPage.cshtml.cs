@@ -1,7 +1,6 @@
-using BLL.Models;
 using BLL.Models.DTOs;
-using BLL.Models.Enums;
 using BLL.Services.Interfaces;
+using DLL.Models.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -12,9 +11,9 @@ namespace PL.Pages
     [Authorize]
     public class TestModel : PageModel
     {
-        private readonly IChannelServiceInterface _channelService;
+        private readonly IChannelService _channelService;
 
-        public TestModel(IChannelServiceInterface channelService)
+        public TestModel(IChannelService channelService)
         {
             _channelService = channelService;
         }
@@ -249,8 +248,8 @@ namespace PL.Pages
             TempData["ActiveTab"] = "groups";
             TempData["ToastMessage"] = updatedType switch
             {
-                ChannelType.PUBLIC => "Group is now public.",
-                ChannelType.PRIVATE => "Group is now private.",
+                ChannelType.Public => "Group is now public.",
+                ChannelType.Private => "Group is now private.",
                 _ => "Could not change group visibility."
             };
             return RedirectToPage("/TestPage", new { uuid });

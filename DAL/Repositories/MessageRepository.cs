@@ -1,29 +1,29 @@
-﻿using BLL.Engines.Interfaces;
-using BLL.Models;
-using BLL.Models.Enums;
-using BLL.Repositories.Interfaces;
+﻿using DLL.Engines.Interfaces;
+using DLL.Models;
+using DLL.Models.Enums;
+using DLL.Repositories.Interfaces;
 using Microsoft.Data.SqlClient;
 
 namespace DAL.Repositories
 {
-    public class MessageRepository : IMessageRepositoryInterface
+    public class MessageRepository : IMessageRepository
     {
-        private readonly ISqlConnectionInterface _SqlConnection;
+        private readonly ISqlConnectionEngine _sqlConnection;
 
-        public MessageRepository(ISqlConnectionInterface sqlConnection)
+        public MessageRepository(ISqlConnectionEngine sqlConnection)
         {
-            _SqlConnection = sqlConnection;
+            _sqlConnection = sqlConnection;
         }
 
-        public async Task<bool> Delete(int MessageId)
+        public async Task<bool> DeleteAsync(int messageId)
         {
-            using (var connection = await _SqlConnection.GetConnectionAsync())
+            using (var connection = await _sqlConnection.GetConnectionAsync())
             {
                 const string query = "DELETE FROM Messages WHERE Id = @MessageId";
 
                 using (var command = new SqlCommand(query, connection))
                 {
-                    command.Parameters.AddWithValue("@MessageId", MessageId);
+                    command.Parameters.AddWithValue("@MessageId", messageId);
 
                     var result = await command.ExecuteNonQueryAsync();
                     return result > 0;
@@ -31,27 +31,37 @@ namespace DAL.Repositories
             }
         }
 
-        public Task<List<Message?>> FindByChannel(int ChannelId)
+        public async Task<List<Message?>> FindByChannelAsync(int channelId)
         {
+            var messages = new List<Message?>();
             const string query = "SELECT Id, UserId, ChannelId, MessageStatus, Content, CreatedAt, UpdatedAt FROM Messages WHERE ChannelId = @ChannelId ORDER BY CreatedAt, Id";
-            return FindMessages(query, "@ChannelId", ChannelId);
+
+            using (var connection = await _sqlConnection.GetConnectionAsync())
+            using (var command = new SqlCommand(query, connection))
+            {
+                command.Parameters.AddWithValue("@ChannelId", channelId);
+
+                using (var reader = await command.ExecuteReaderAsync())
+                {
+                    while (await reader.ReadAsync())
+                    {
+                        messages.Add(MapMessageFromReader(reader));
+                    }
+                }
+            }
+
+            return messages;
         }
 
-        public Task<List<Message?>> FindByContent(string Content)
+        public async Task<Message?> FindByIdAsync(int messageId)
         {
-            const string query = "SELECT Id, UserId, ChannelId, MessageStatus, Content, CreatedAt, UpdatedAt FROM Messages WHERE Content LIKE @Content";
-            return FindMessages(query, "@Content", $"%{Content}%");
-        }
-
-        public async Task<Message?> FindById(int MessageId)
-        {
-            using (var connection = await _SqlConnection.GetConnectionAsync())
+            using (var connection = await _sqlConnection.GetConnectionAsync())
             {
                 const string query = "SELECT Id, UserId, ChannelId, MessageStatus, Content, CreatedAt, UpdatedAt FROM Messages WHERE Id = @MessageId";
 
                 using (var command = new SqlCommand(query, connection))
                 {
-                    command.Parameters.AddWithValue("@MessageId", MessageId);
+                    command.Parameters.AddWithValue("@MessageId", messageId);
 
                     using (var reader = await command.ExecuteReaderAsync())
                     {
@@ -66,39 +76,11 @@ namespace DAL.Repositories
             }
         }
 
-        public Task<List<Message?>> FindByReceiver(int ReceiverId)
+        public async Task<Message?> StoreAsync(Message message)
         {
-            const string query = @"SELECT m.Id, m.UserId, m.ChannelId, m.MessageStatus, m.Content, m.CreatedAt, m.UpdatedAt
-                FROM Messages m
-                WHERE EXISTS (
-                    SELECT 1 FROM ChannelUsers cu
-                    WHERE cu.ChannelId = m.ChannelId AND cu.UserId = @ReceiverId)";
-            return FindMessages(query, "@ReceiverId", ReceiverId);
-        }
-
-        public Task<List<Message?>> FindBySender(int SenderId)
-        {
-            const string query = "SELECT Id, UserId, ChannelId, MessageStatus, Content, CreatedAt, UpdatedAt FROM Messages WHERE UserId = @SenderId";
-            return FindMessages(query, "@SenderId", SenderId);
-        }
-
-        public Task<List<Message?>> FindByStatus(MessageStatus Status)
-        {
-            const string query = "SELECT Id, UserId, ChannelId, MessageStatus, Content, CreatedAt, UpdatedAt FROM Messages WHERE MessageStatus = @MessageStatus";
-            return FindMessages(query, "@MessageStatus", (int)Status);
-        }
-
-        public Task<List<Message?>> FindByUser(int UserId)
-        {
-            const string query = "SELECT Id, UserId, ChannelId, MessageStatus, Content, CreatedAt, UpdatedAt FROM Messages WHERE UserId = @UserId";
-            return FindMessages(query, "@UserId", UserId);
-        }
-
-        public async Task<Message?> Store(Message message)
-        {
-            using (var connection = await _SqlConnection.GetConnectionAsync())
+            using (var connection = await _sqlConnection.GetConnectionAsync())
             {
-                const string query = @"DECLARE @Now datetime2(7) = SYSDATETIME();
+                const string query = @"DECLARE @Now datetime2(7) = SYSUTCDATETIME();
                     INSERT INTO Messages
                     (UserId, ChannelId, MessageStatus, Content, CreatedAt, UpdatedAt)
                     OUTPUT INSERTED.Id, INSERTED.UserId, INSERTED.ChannelId, INSERTED.MessageStatus, INSERTED.Content, INSERTED.CreatedAt, INSERTED.UpdatedAt
@@ -124,12 +106,12 @@ namespace DAL.Repositories
             }
         }
 
-        public async Task<Message?> Update(Message message)
+        public async Task<Message?> UpdateAsync(Message message)
         {
-            using (var connection = await _SqlConnection.GetConnectionAsync())
+            using (var connection = await _sqlConnection.GetConnectionAsync())
             {
                 const string query = @"UPDATE Messages
-                    SET UserId = @UserId, ChannelId = @ChannelId, MessageStatus = @MessageStatus, Content = @Content, UpdatedAt = SYSDATETIME()
+                    SET UserId = @UserId, ChannelId = @ChannelId, MessageStatus = @MessageStatus, Content = @Content, UpdatedAt = SYSUTCDATETIME()
                     OUTPUT INSERTED.Id, INSERTED.UserId, INSERTED.ChannelId, INSERTED.MessageStatus, INSERTED.Content, INSERTED.CreatedAt, INSERTED.UpdatedAt
                     WHERE Id = @MessageId";
 
@@ -154,30 +136,7 @@ namespace DAL.Repositories
             }
         }
 
-        private async Task<List<Message?>> FindMessages(string query, string parameterName, object parameterValue)
-        {
-            var messages = new List<Message?>();
-
-            using (var connection = await _SqlConnection.GetConnectionAsync())
-            {
-                using (var command = new SqlCommand(query, connection))
-                {
-                    command.Parameters.AddWithValue(parameterName, parameterValue);
-
-                    using (var reader = await command.ExecuteReaderAsync())
-                    {
-                        while (await reader.ReadAsync())
-                        {
-                            messages.Add(MapMessageFromReader(reader));
-                        }
-                    }
-                }
-            }
-
-            return messages;
-        }
-
-        private Message MapMessageFromReader(SqlDataReader reader)
+        private static Message MapMessageFromReader(SqlDataReader reader)
         {
             return new Message(
                 id: (int)reader["Id"],

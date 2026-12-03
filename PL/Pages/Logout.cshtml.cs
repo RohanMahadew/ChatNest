@@ -6,9 +6,9 @@ namespace PL.Pages
 {
     public class LogoutModel : PageModel
     {
-        private readonly IAuthenticationServiceInterface _authService;
+        private readonly IAuthenticationService _authService;
 
-        public LogoutModel(IAuthenticationServiceInterface authService)
+        public LogoutModel(IAuthenticationService authService)
         {
             _authService = authService;
         }
