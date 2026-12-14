@@ -22,7 +22,7 @@ namespace ChatNestUnitTest
         [DataRow("")]
         [DataRow("   ")]
         [DataRow(null)]
--
+
         public async Task SearchUsersAsync_EmptyOrWhitespaceQuery_ReturnsEmptyWithoutCallingRepository(string? query)
         {
             var result = await _sut.SearchUsersAsync(query!, excludedUserId: 1);
