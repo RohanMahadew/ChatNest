@@ -26,5 +26,19 @@ namespace PL.Pages
 
             return RedirectToPage("/Index");
         }
+
+        public async Task<IActionResult> OnGetAsync() 
+        {
+            try
+            {
+                await _authService.SignOutUserAsync();
+            }
+            catch (InvalidOperationException)
+            {
+                return StatusCode(StatusCodes.Status500InternalServerError);
+            }
+
+            return RedirectToPage("/Index");
+        }
     }
 }
